@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Futures Leverage & Risk Calculator</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131722; --panel2:#1b2130; --border:#252c3d;
+    --text:#e6e9f0; --muted:#8b93a7; --green:#16c784; --green-d:#0fa06a;
+    --red:#ea3943; --red-d:#c72a34; --accent:#4f7cff; --warn:#f0b429;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:820px;margin:0 auto;padding:20px 16px 60px;}
+  h1{font-size:20px;margin:4px 0 2px;}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .col{flex:1;min-width:140px;}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  input[type=text], input[type=number], select{
+    width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    padding:9px 10px;border-radius:8px;font-size:14px;outline:none;
+  }
+  input:focus, select:focus{border-color:var(--accent);}
+  .pillrow{display:flex;gap:8px;margin-bottom:12px;}
+  .pill{flex:1;text-align:center;padding:9px;border-radius:8px;border:1px solid var(--border);
+    background:var(--panel2);cursor:pointer;font-size:13px;color:var(--muted);user-select:none;}
+  .pill.active{border-color:var(--accent);color:var(--text);background:#1c2740;}
+  .btnrow{display:flex;gap:10px;margin-top:6px;}
+  button{cursor:pointer;border:none;border-radius:9px;padding:11px 14px;font-size:14px;font-weight:600;color:#fff;}
+  .btn-long{flex:1;background:var(--green);}
+  .btn-long:hover{background:var(--green-d);}
+  .btn-short{flex:1;background:var(--red);}
+  .btn-short:hover{background:var(--red-d);}
+  .btn-ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border);font-weight:500;}
+  .btn-ghost:hover{border-color:var(--accent);}
+  .btn-small{padding:7px 10px;font-size:12px;}
+  .price-row{display:flex;gap:8px;align-items:flex-end;}
+  .price-row .col{flex:1;}
+  .price-note{font-size:11px;color:var(--muted);margin-top:4px;}
+  .checkline{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);margin-top:6px;}
+  .checkline input{width:auto;}
+  .result{display:none;}
+  .result.show{display:block;}
+  .result-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.5px;}
+  .badge.long{background:rgba(22,199,132,.15);color:var(--green);}
+  .badge.short{background:rgba(234,57,67,.15);color:var(--red);}
+  .lev-big{font-size:38px;font-weight:800;line-height:1;}
+  .lev-cap{font-size:12px;color:var(--muted);margin-top:2px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+  .metric{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+  .metric .k{font-size:11px;color:var(--muted);margin-bottom:3px;}
+  .metric .v{font-size:15px;font-weight:600;}
+  .warn-box{background:rgba(240,180,41,.1);border:1px solid rgba(240,180,41,.35);color:var(--warn);
+    border-radius:8px;padding:9px 11px;font-size:12.5px;margin-top:12px;}
+  .err-box{background:rgba(234,57,67,.1);border:1px solid rgba(234,57,67,.35);color:#ff8b91;
+    border-radius:8px;padding:9px 11px;font-size:12.5px;margin-top:10px;display:none;}
+  .section-title{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--text);}
+  .preset-list, .history-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;}
+  .preset-item, .hist-item{display:flex;align-items:center;justify-content:space-between;
+    background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:12.5px;gap:8px;}
+  .preset-item .meta, .hist-item .meta{color:var(--muted);font-size:11px;}
+  .preset-actions{display:flex;gap:6px;}
+  .icon-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 8px;font-size:11px;border-radius:6px;}
+  .icon-btn:hover{color:var(--text);border-color:var(--accent);}
+  .empty{color:var(--muted);font-size:12.5px;text-align:center;padding:10px 0;}
+  .footer-note{color:var(--muted);font-size:11px;line-height:1.6;margin-top:18px;}
+  .save-row{display:flex;gap:8px;margin-top:10px;}
+  .save-row input{flex:1;}
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Futures Leverage &amp; Risk Calculator</h1>
+  <div class="sub">Set your capital, stop loss and max risk — get the exact leverage that caps your loss if SL is hit. MEXC &amp; Kraken reference prices.</div>
+
+  <!-- Exchange & Coin -->
+  <div class="card">
+    <div class="section-title">Exchange &amp; Coin</div>
+    <div class="pillrow" id="exchangePills">
+      <div class="pill active" data-ex="MEXC">MEXC</div>
+      <div class="pill" data-ex="KRAKEN">Kraken</div>
+    </div>
+    <div class="row">
+      <div class="col">
+        <label>Coin</label>
+        <select id="coinSelect"></select>
+      </div>
+      <div class="col" id="customSymbolWrap" style="display:none;">
+        <label>Custom symbol (e.g. BTC)</label>
+        <input type="text" id="customSymbol" placeholder="BTC">
+      </div>
+      <div class="col">
+        <label>Max leverage cap (your exchange/region limit)</label>
+        <input type="number" id="maxLevInput" step="any" min="1">
+      </div>
+    </div>
+    <div class="price-note" id="maxLevNote"></div>
+    <div class="price-row" style="margin-top:10px;">
+      <div class="col">
+        <label>Entry Price ($)</label>
+        <input type="number" id="entryPrice" step="any" placeholder="0.00">
+      </div>
+      <button class="btn-ghost btn-small" id="fetchPriceBtn" style="height:38px;">Use Current Price</button>
+    </div>
+    <div class="price-note" id="priceStatus">Price not fetched yet.</div>
+  </div>
+
+  <!-- Capital & Risk -->
+  <div class="card">
+    <div class="section-title">Capital &amp; Risk</div>
+    <div class="row">
+      <div class="col">
+        <label>Total Account Capital ($)</label>
+        <input type="number" id="totalCapital" step="any" placeholder="1000">
+      </div>
+      <div class="col">
+        <label>Trade Capital / Margin ($)</label>
+        <input type="number" id="tradeCapital" step="any" placeholder="1000">
+      </div>
+      <div class="col">
+        <label>Risk (% of total capital)</label>
+        <input type="number" id="riskPct" step="any" placeholder="2">
+      </div>
+    </div>
+    <div class="checkline">
+      <input type="checkbox" id="sameAsTotal" checked>
+      <label for="sameAsTotal" style="margin:0;">Trade capital same as total account capital</label>
+    </div>
+    <div class="checkline">
+      <input type="checkbox" id="autoSaveChk" checked>
+      <label for="autoSaveChk" style="margin:0;">Auto-save capital &amp; risk on this device — restored next time you open this file</label>
+    </div>
+    <div class="price-note" id="autoSaveStatus">Auto-save is on.</div>
+  </div>
+
+  <!-- Stop Loss -->
+  <div class="card">
+    <div class="section-title">Stop Loss</div>
+    <div class="row">
+      <div class="col">
+        <label>SL Price ($)</label>
+        <input type="number" id="slPrice" step="any" placeholder="optional">
+      </div>
+      <div class="col">
+        <label>SL Distance (%)</label>
+        <input type="number" id="slPct" step="any" placeholder="e.g. 2">
+      </div>
+    </div>
+    <div class="price-note">Enter either — they auto-sync using the entry price above. % is direction-agnostic.</div>
+  </div>
+
+  <!-- Calculate -->
+  <div class="card">
+    <div class="btnrow">
+      <button class="btn-long" id="btnLong">BUY / LONG — Calculate</button>
+      <button class="btn-short" id="btnShort">SELL / SHORT — Calculate</button>
+    </div>
+    <div class="err-box" id="errBox"></div>
+
+    <div class="result" id="resultBox">
+      <div class="result-head" style="margin-top:16px;">
+        <span class="badge" id="dirBadge">LONG</span>
+        <span style="font-size:11px;color:var(--muted);" id="coinLabel"></span>
+      </div>
+      <div>
+        <div class="lev-big" id="levBig">0x</div>
+        <div class="lev-cap" id="levCap"></div>
+      </div>
+      <div class="grid2">
+        <div class="metric"><div class="k">Risk amount</div><div class="v" id="mRisk">$0</div></div>
+        <div class="metric"><div class="k">Position size (notional)</div><div class="v" id="mPos">$0</div></div>
+        <div class="metric"><div class="k">SL distance</div><div class="v" id="mSlDist">0%</div></div>
+        <div class="metric"><div class="k">Approx. liquidation price</div><div class="v" id="mLiq">-</div></div>
+      </div>
+      <div class="warn-box" id="warnBox" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Presets -->
+  <div class="card">
+    <div class="section-title">Saved Setups</div>
+    <div class="save-row">
+      <input type="text" id="presetName" placeholder="Name this setup (e.g. BTC scalp)">
+      <button class="btn-ghost btn-small" id="savePresetBtn">Save</button>
+    </div>
+    <div class="preset-list" id="presetList" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>Calculation History</span>
+      <button class="icon-btn" id="clearHistBtn">Clear</button>
+    </div>
+    <div class="history-list" id="historyList" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="footer-note">
+    Reference prices are pulled live from MEXC / Kraken public spot ticker APIs and are for entry-price convenience only — always confirm on your exchange before trading.
+    Leverage = (Total Capital × Risk%) ÷ (Trade Capital × SL distance%), assuming isolated margin on a linear USDT contract. Liquidation estimate ignores fees, funding and maintenance margin, so real liquidation sits slightly closer than shown. Not financial advice.
+  </div>
+</div>
+
+<script>
+const COINS = ["BTC","ETH","XRP","BNB","SOL","DOGE","ADA","TRX","AVAX","LINK","XLM","SUI","TON","SHIB",
+  "HBAR","LTC","DOT","BCH","UNI","NEAR","APT","ICP","ETC","FIL","ATOM","ARB","OP","INJ","TIA","RENDER",
+  "IMX","AAVE","PEPE","FET","ALGO"];
+
+// Reference caps only — actual max leverage depends on your account, the pair,
+// and local regulation (e.g. Kraken caps margin/derivatives leverage far lower
+// for accounts under EU/France rules). Editable via the "Max leverage cap" field.
+const DEFAULT_MAX_LEV = { MEXC: 125, KRAKEN: 10 };
+
+let state = {
+  exchange: "MEXC",
+  coin: "BTC",
+  customSymbol: ""
+};
+
+// ---------- DOM refs ----------
+const $ = id => document.getElementById(id);
+const coinSelect = $("coinSelect");
+const customSymbolWrap = $("customSymbolWrap");
+const customSymbolInput = $("customSymbol");
+const entryPriceInput = $("entryPrice");
+const priceStatus = $("priceStatus");
+const totalCapitalInput = $("totalCapital");
+const tradeCapitalInput = $("tradeCapital");
+const riskPctInput = $("riskPct");
+const sameAsTotalChk = $("sameAsTotal");
+const slPriceInput = $("slPrice");
+const slPctInput = $("slPct");
+const autoSaveChk = $("autoSaveChk");
+const maxLevInput = $("maxLevInput");
+const maxLevNote = $("maxLevNote");
+const errBox = $("errBox");
+const resultBox = $("resultBox");
+
+// ---------- per-exchange max leverage cap (persisted, editable) ----------
+function loadMaxLevOverrides(){
+  try{ return Object.assign({}, DEFAULT_MAX_LEV, JSON.parse(localStorage.getItem("cfc_maxlev") || "{}")); }
+  catch(e){ return Object.assign({}, DEFAULT_MAX_LEV); }
+}
+let maxLevOverrides = loadMaxLevOverrides();
+function refreshMaxLevField(){
+  maxLevInput.value = maxLevOverrides[state.exchange];
+  maxLevNote.textContent = `Default reference for ${state.exchange} is ${DEFAULT_MAX_LEV[state.exchange]}x — adjust to match your account/region (e.g. Kraken is capped at 10x for French accounts).`;
+}
+maxLevInput.addEventListener("input", () => {
+  const v = parseFloat(maxLevInput.value);
+  if(v > 0){
+    maxLevOverrides[state.exchange] = v;
+    localStorage.setItem("cfc_maxlev", JSON.stringify(maxLevOverrides));
+  }
+});
+
+// ---------- populate coin list ----------
+COINS.forEach(c => {
+  const opt = document.createElement("option");
+  opt.value = c; opt.textContent = c;
+  coinSelect.appendChild(opt);
+});
+const customOpt = document.createElement("option");
+customOpt.value = "__custom__"; customOpt.textContent = "Custom...";
+coinSelect.appendChild(customOpt);
+
+// ---------- exchange pills ----------
+document.querySelectorAll("#exchangePills .pill").forEach(p => {
+  p.addEventListener("click", () => {
+    document.querySelectorAll("#exchangePills .pill").forEach(x => x.classList.remove("active"));
+    p.classList.add("active");
+    state.exchange = p.dataset.ex;
+    refreshMaxLevField();
+    saveLast();
+  });
+});
+
+coinSelect.addEventListener("change", () => {
+  state.coin = coinSelect.value;
+  customSymbolWrap.style.display = state.coin === "__custom__" ? "block" : "none";
+  saveLast();
+});
+
+customSymbolInput.addEventListener("input", () => {
+  state.customSymbol = customSymbolInput.value.trim().toUpperCase();
+  saveLast();
+});
+
+function currentSymbol(){
+  return state.coin === "__custom__" ? (state.customSymbol || "") : state.coin;
+}
+
+// ---------- live price fetch ----------
+// Many exchange public APIs (Kraken in particular) don't send CORS headers,
+// so a direct browser fetch() gets silently blocked. We try direct first,
+// then fall back to a read-through proxy that does support CORS.
+async function fetchJSON(url){
+  // 1) direct
+  try{
+    const r = await fetch(url, {cache: "no-store"});
+    if(r.ok) return await r.json();
+  } catch(e){ /* fall through to proxy */ }
+
+  // 2) proxy fallback (r.jina.ai reader — CORS-enabled, wraps body in text)
+  try{
+    const r = await fetch("https://r.jina.ai/" + url, {cache: "no-store"});
+    if(r.ok){
+      const text = await r.text();
+      const marker = "Markdown Content:";
+      const idx = text.indexOf(marker);
+      const jsonStr = idx >= 0 ? text.slice(idx + marker.length).trim() : text.trim();
+      return JSON.parse(jsonStr);
+    }
+  } catch(e){ /* fall through */ }
+
+  // 3) proxy fallback (allorigins)
+  try{
+    const r = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(url), {cache: "no-store"});
+    if(r.ok) return await r.json();
+  } catch(e){ /* all failed */ }
+
+  throw new Error("all fetch paths failed");
+}
+
+function setPriceStatus(msg, isError){
+  priceStatus.textContent = msg;
+  priceStatus.style.color = isError ? "#ff8b91" : "var(--muted)";
+}
+
+async function fetchPrice(){
+  const sym = currentSymbol();
+  if(!sym){ setPriceStatus("Enter a symbol first.", true); return; }
+  setPriceStatus("Fetching price...", false);
+  try{
+    let price = null;
+    if(state.exchange === "MEXC"){
+      const j = await fetchJSON(`https://api.mexc.com/api/v3/ticker/price?symbol=${sym}USDT`);
+      if(j && j.price) price = parseFloat(j.price);
+    } else {
+      const j = await fetchJSON(`https://api.kraken.com/0/public/Ticker?pair=${sym}USDT`);
+      if(j && j.result){
+        const first = Object.values(j.result)[0];
+        if(first && first.c) price = parseFloat(first.c[0]);
+      }
+    }
+    if(price){
+      entryPriceInput.value = price;
+      setPriceStatus(`Live ${state.exchange} price: $${price} — fetched ${new Date().toLocaleTimeString()}`, false);
+      syncFromEntry();
+    } else {
+      setPriceStatus(`Couldn't read a price for ${sym} on ${state.exchange}. Enter it manually below.`, true);
+    }
+  } catch(e){
+    setPriceStatus(`Live price fetch blocked (exchange API/CORS). Enter the entry price manually below.`, true);
+  }
+}
+$("fetchPriceBtn").addEventListener("click", fetchPrice);
+
+// ---------- SL price <-> % sync ----------
+let slSyncing = false;
+function syncFromPrice(){
+  if(slSyncing) return;
+  slSyncing = true;
+  const entry = parseFloat(entryPriceInput.value);
+  const slp = parseFloat(slPriceInput.value);
+  if(entry > 0 && slp >= 0 && !isNaN(slp)){
+    const pct = Math.abs(entry - slp)/entry*100;
+    slPctInput.value = round(pct, 4);
+  }
+  slSyncing = false;
+}
+function syncFromPct(){
+  if(slSyncing) return;
+  slSyncing = true;
+  const entry = parseFloat(entryPriceInput.value);
+  const pct = parseFloat(slPctInput.value);
+  if(entry > 0 && pct >= 0 && !isNaN(pct)){
+    // don't overwrite an explicit SL price if user is mid-typing that one; only show derived price as convenience for LONG-style (below entry) by default
+    // leave slPrice untouched here to avoid fighting direction; % is the source of truth for calc.
+  }
+  slSyncing = false;
+}
+function syncFromEntry(){
+  // if a SL price already set, recompute % from it
+  if(slPriceInput.value !== "") syncFromPrice();
+}
+slPriceInput.addEventListener("input", syncFromPrice);
+slPctInput.addEventListener("input", syncFromPct);
+entryPriceInput.addEventListener("input", syncFromEntry);
+
+// ---------- trade capital same-as-total ----------
+sameAsTotalChk.addEventListener("change", () => {
+  tradeCapitalInput.disabled = sameAsTotalChk.checked;
+  if(sameAsTotalChk.checked) tradeCapitalInput.value = totalCapitalInput.value;
+});
+totalCapitalInput.addEventListener("input", () => {
+  if(sameAsTotalChk.checked) tradeCapitalInput.value = totalCapitalInput.value;
+});
+tradeCapitalInput.disabled = sameAsTotalChk.checked;
+
+// ---------- helpers ----------
+function round(n, d=2){ const f=Math.pow(10,d); return Math.round(n*f)/f; }
+function fmtMoney(n){
+  if(n === null || n === undefined || isNaN(n)) return "-";
+  return "$" + n.toLocaleString(undefined, {maximumFractionDigits: n < 1 ? 6 : 2});
+}
+function showError(msg){
+  errBox.textContent = msg;
+  errBox.style.display = "block";
+  resultBox.classList.remove("show");
+}
+function clearError(){ errBox.style.display = "none"; }
+
+// ---------- core calculation ----------
+function calculate(direction){
+  clearError();
+  const entry = parseFloat(entryPriceInput.value);
+  const totalCapital = parseFloat(totalCapitalInput.value);
+  const tradeCapital = sameAsTotalChk.checked ? totalCapital : parseFloat(tradeCapitalInput.value);
+  const riskPct = parseFloat(riskPctInput.value);
+  let slPct = parseFloat(slPctInput.value);
+  const slPrice = parseFloat(slPriceInput.value);
+
+  if(!entry || entry <= 0) return showError("Enter a valid entry price (or fetch current price).");
+  if(!totalCapital || totalCapital <= 0) return showError("Enter your total account capital.");
+  if(!tradeCapital || tradeCapital <= 0) return showError("Enter your trade capital / margin.");
+  if(!riskPct || riskPct <= 0) return showError("Enter a risk % of total capital.");
+  if(riskPct > 100) return showError("Risk % can't exceed 100.");
+
+  // if slPrice given, validate direction and derive % from it (price takes priority if present)
+  if(!isNaN(slPrice) && slPriceInput.value !== ""){
+    if(direction === "LONG" && slPrice >= entry) return showError("For a LONG, SL price must be below the entry price.");
+    if(direction === "SHORT" && slPrice <= entry) return showError("For a SHORT, SL price must be above the entry price.");
+    slPct = Math.abs(entry - slPrice) / entry * 100;
+  }
+  if(!slPct || slPct <= 0) return showError("Enter a stop loss (price or % distance).");
+
+  const riskAmount = totalCapital * (riskPct/100);
+  const rawLeverage = riskAmount / (tradeCapital * (slPct/100));
+  const cap = parseFloat(maxLevInput.value) > 0 ? parseFloat(maxLevInput.value) : DEFAULT_MAX_LEV[state.exchange];
+  const usedLeverage = Math.min(rawLeverage, cap);
+  const positionSize = tradeCapital * usedLeverage;
+  const liqDistancePct = 100 / usedLeverage;
+  const liqPrice = direction === "LONG" ? entry * (1 - liqDistancePct/100) : entry * (1 + liqDistancePct/100);
+
+  // render
+  const badge = $("dirBadge");
+  badge.textContent = direction;
+  badge.className = "badge " + (direction === "LONG" ? "long" : "short");
+  $("coinLabel").textContent = `${currentSymbol() || "?"}/USDT · ${state.exchange}`;
+  $("levBig").textContent = round(rawLeverage,2) + "x";
+  $("levCap").textContent = rawLeverage > cap
+    ? `Capped to ${cap}x (see warning below) — raw calc was ${round(rawLeverage,2)}x`
+    : `Max leverage to keep loss at SL ≤ ${riskPct}% of total capital`;
+  $("mRisk").textContent = fmtMoney(riskAmount);
+  $("mPos").textContent = fmtMoney(positionSize);
+  $("mSlDist").textContent = round(slPct,3) + "%";
+  $("mLiq").textContent = fmtMoney(liqPrice) + " (approx)";
+
+  const warnBox = $("warnBox");
+  if(rawLeverage > cap){
+    const actualRiskAtCap = cap * tradeCapital * (slPct/100);
+    warnBox.style.display = "block";
+    warnBox.textContent = `Calculated leverage (${round(rawLeverage,2)}x) exceeds ${state.exchange}'s typical max (~${cap}x) for this pair. `
+      + `At the capped leverage your actual loss at SL would be ${fmtMoney(actualRiskAtCap)} `
+      + `(${round(actualRiskAtCap/totalCapital*100,2)}% of total capital) — above your ${riskPct}% target. `
+      + `Widen your trade capital or accept the higher risk.`;
+  } else {
+    warnBox.style.display = "none";
+  }
+
+  resultBox.classList.add("show");
+
+  addHistory({
+    ts: Date.now(), direction, exchange: state.exchange, symbol: currentSymbol(),
+    entry, slPct: round(slPct,3), leverage: round(rawLeverage,2), riskAmount: round(riskAmount,2)
+  });
+  saveLast();
+}
+
+$("btnLong").addEventListener("click", () => calculate("LONG"));
+$("btnShort").addEventListener("click", () => calculate("SHORT"));
+
+// ---------- persistence: presets ----------
+function getState(){
+  return {
+    exchange: state.exchange,
+    coin: coinSelect.value,
+    customSymbol: customSymbolInput.value,
+    entryPrice: entryPriceInput.value,
+    totalCapital: totalCapitalInput.value,
+    tradeCapital: tradeCapitalInput.value,
+    sameAsTotal: sameAsTotalChk.checked,
+    riskPct: riskPctInput.value,
+    slPrice: slPriceInput.value,
+    slPct: slPctInput.value
+  };
+}
+function applyState(s){
+  if(!s) return;
+  state.exchange = s.exchange || "MEXC";
+  document.querySelectorAll("#exchangePills .pill").forEach(p => {
+    p.classList.toggle("active", p.dataset.ex === state.exchange);
+  });
+  coinSelect.value = s.coin || "BTC";
+  state.coin = coinSelect.value;
+  customSymbolInput.value = s.customSymbol || "";
+  customSymbolWrap.style.display = coinSelect.value === "__custom__" ? "block" : "none";
+  entryPriceInput.value = s.entryPrice || "";
+  totalCapitalInput.value = s.totalCapital || "";
+  sameAsTotalChk.checked = s.sameAsTotal !== undefined ? s.sameAsTotal : true;
+  tradeCapitalInput.value = sameAsTotalChk.checked ? totalCapitalInput.value : (s.tradeCapital || "");
+  tradeCapitalInput.disabled = sameAsTotalChk.checked;
+  riskPctInput.value = s.riskPct || "";
+  slPriceInput.value = s.slPrice || "";
+  slPctInput.value = s.slPct || "";
+}
+
+function updateAutoSaveStatus(msg){
+  const el = $("autoSaveStatus");
+  if(!el) return;
+  if(msg){ el.textContent = msg; return; }
+  el.textContent = autoSaveChk.checked
+    ? "Auto-save is on."
+    : "Auto-save is off — values won't be restored next time you open this file.";
+}
+
+function saveLast(){
+  localStorage.setItem("cfc_autosave", autoSaveChk.checked ? "1" : "0");
+  if(!autoSaveChk.checked) return;
+  localStorage.setItem("cfc_last", JSON.stringify(getState()));
+  updateAutoSaveStatus("Auto-saved " + new Date().toLocaleTimeString());
+}
+function loadLast(){
+  const pref = localStorage.getItem("cfc_autosave");
+  autoSaveChk.checked = pref === null ? true : pref === "1";
+  updateAutoSaveStatus();
+  const raw = localStorage.getItem("cfc_last");
+  if(raw){ try{ applyState(JSON.parse(raw)); }catch(e){} }
+}
+autoSaveChk.addEventListener("change", () => {
+  updateAutoSaveStatus();
+  saveLast();
+});
+
+// autosave every relevant field as soon as it changes, so capital/risk/SL
+// values are restored automatically next time this file is opened
+[totalCapitalInput, tradeCapitalInput, riskPctInput, slPriceInput, slPctInput, entryPriceInput]
+  .forEach(el => el.addEventListener("input", () => saveLast()));
+sameAsTotalChk.addEventListener("change", () => saveLast());
+
+function getPresets(){
+  try{ return JSON.parse(localStorage.getItem("cfc_presets") || "[]"); }catch(e){ return []; }
+}
+function setPresets(arr){
+  localStorage.setItem("cfc_presets", JSON.stringify(arr));
+}
+function renderPresets(){
+  const list = $("presetList");
+  const presets = getPresets();
+  list.innerHTML = "";
+  if(presets.length === 0){
+    list.innerHTML = `<div class="empty">No saved setups yet.</div>`;
+    return;
+  }
+  presets.forEach((p, i) => {
+    const row = document.createElement("div");
+    row.className = "preset-item";
+    row.innerHTML = `<div><div>${p.name}</div><div class="meta">${p.data.exchange} · ${p.data.coin === "__custom__" ? p.data.customSymbol : p.data.coin} · risk ${p.data.riskPct || "-"}%</div></div>`;
+    const actions = document.createElement("div");
+    actions.className = "preset-actions";
+    const loadBtn = document.createElement("button");
+    loadBtn.className = "icon-btn"; loadBtn.textContent = "Load";
+    loadBtn.addEventListener("click", () => { applyState(p.data); saveLast(); });
+    const delBtn = document.createElement("button");
+    delBtn.className = "icon-btn"; delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => {
+      const arr = getPresets(); arr.splice(i,1); setPresets(arr); renderPresets();
+    });
+    actions.appendChild(loadBtn); actions.appendChild(delBtn);
+    row.appendChild(actions);
+    list.appendChild(row);
+  });
+}
+$("savePresetBtn").addEventListener("click", () => {
+  const name = $("presetName").value.trim();
+  if(!name){ alert("Give this setup a name."); return; }
+  const arr = getPresets();
+  arr.unshift({ name, data: getState() });
+  setPresets(arr.slice(0,30));
+  $("presetName").value = "";
+  renderPresets();
+});
+
+// ---------- persistence: history ----------
+function getHistory(){
+  try{ return JSON.parse(localStorage.getItem("cfc_history") || "[]"); }catch(e){ return []; }
+}
+function addHistory(entry){
+  const arr = getHistory();
+  arr.unshift(entry);
+  localStorage.setItem("cfc_history", JSON.stringify(arr.slice(0,50)));
+  renderHistory();
+}
+function renderHistory(){
+  const list = $("historyList");
+  const arr = getHistory();
+  list.innerHTML = "";
+  if(arr.length === 0){
+    list.innerHTML = `<div class="empty">No calculations yet.</div>`;
+    return;
+  }
+  arr.forEach(h => {
+    const row = document.createElement("div");
+    row.className = "hist-item";
+    const d = new Date(h.ts);
+    row.innerHTML = `<div><div>${h.direction} ${h.symbol || "?"}/USDT — ${h.leverage}x</div>
+      <div class="meta">${h.exchange} · entry $${h.entry} · SL ${h.slPct}% · risk $${h.riskAmount} · ${d.toLocaleString()}</div></div>`;
+    list.appendChild(row);
+  });
+}
+$("clearHistBtn").addEventListener("click", () => {
+  if(confirm("Clear all calculation history?")){
+    localStorage.removeItem("cfc_history");
+    renderHistory();
+  }
+});
+
+// ---------- init ----------
+applyState(null); // sets defaults / pill state
+loadLast();
+refreshMaxLevField();
+renderPresets();
+renderHistory();
+if(entryPriceInput.value === ""){ fetchPrice(); }
+</script>
+</body>
+</html>
